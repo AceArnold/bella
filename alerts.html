@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaSense — Alerts</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav-root"></div>
+
+<div class="page-wrapper">
+
+  <div class="page-header fade-up">
+    <div class="label">ALERT MANAGEMENT</div>
+    <h1>Alerts &amp;<br>Warnings</h1>
+    <p>Active alerts sorted by severity. Critical issues require immediate field investigation.</p>
+  </div>
+
+  <!-- Alert stats -->
+  <div class="grid-3 fade-up fade-up-1" style="margin-bottom:2rem;" id="alert-stats"></div>
+
+  <!-- Filter tabs -->
+  <div style="display:flex;gap:0.5rem;margin-bottom:1.5rem;" class="fade-up fade-up-1">
+    <button class="btn btn-primary alert-filter active" data-f="all">All Alerts</button>
+    <button class="btn btn-ghost alert-filter" data-f="danger" style="color:var(--danger);border-color:rgba(255,56,96,0.3);">⬤ Critical</button>
+    <button class="btn btn-ghost alert-filter" data-f="warn" style="color:var(--warn);border-color:rgba(255,190,0,0.3);">⬤ Warning</button>
+    <button class="btn btn-ghost alert-filter" data-f="info" style="color:var(--accent);border-color:rgba(0,212,255,0.3);">⬤ Info</button>
+  </div>
+
+  <!-- Alerts list -->
+  <div id="alerts-list" class="fade-up fade-up-2"></div>
+
+  <!-- Quick Actions -->
+  <div class="fade-up fade-up-3" style="margin-top:2rem;">
+    <div class="section-title">RECOMMENDED ACTIONS</div>
+    <div class="grid-2" id="action-cards"></div>
+  </div>
+
+</div>
+
+<div id="footer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+document.getElementById('nav-root').innerHTML = renderNav('alerts.html');
+document.getElementById('footer-root').innerHTML = renderFooter();
+
+// Stats
+const criticals = ALERTS.filter(a => a.level === 'danger').length;
+const warnings  = ALERTS.filter(a => a.level === 'warn').length;
+const infos     = ALERTS.filter(a => a.level === 'info').length;
+
+const stats = document.getElementById('alert-stats');
+stats.innerHTML = `
+  <div class="card" style="border-color:rgba(255,56,96,0.3);background:rgba(255,56,96,0.05);">
+    <div class="card-label" style="color:var(--danger);">Critical Alerts</div>
+    <div class="card-value" style="color:var(--danger);">${criticals}</div>
+    <div class="card-sub">Require immediate action</div>
+  </div>
+  <div class="card" style="border-color:rgba(255,190,0,0.3);background:rgba(255,190,0,0.05);">
+    <div class="card-label" style="color:var(--warn);">Warnings</div>
+    <div class="card-value" style="color:var(--warn);">${warnings}</div>
+    <div class="card-sub">Monitor closely</div>
+  </div>
+  <div class="card" style="border-color:rgba(0,212,255,0.3);background:rgba(0,212,255,0.05);">
+    <div class="card-label" style="color:var(--accent);">Informational</div>
+    <div class="card-value" style="color:var(--accent);">${infos}</div>
+    <div class="card-sub">No immediate action needed</div>
+  </div>`;
+
+// Render alerts
+function renderAlerts(filter) {
+  const list = document.getElementById('alerts-list');
+  const data = filter === 'all' ? ALERTS : ALERTS.filter(a => a.level === filter);
+  const icons = { danger: '🔴', warn: '🟡', info: '🔵' };
+  const levelLabels = { danger: 'CRITICAL', warn: 'WARNING', info: 'INFO' };
+  const levelColors = { danger: 'var(--danger)', warn: 'var(--warn)', info: 'var(--accent)' };
+
+  list.innerHTML = data.map(a => `
+  <div class="alert-item alert-${a.level}" style="margin-bottom:0.75rem;">
+    <div style="flex-shrink:0;display:flex;flex-direction:column;align-items:center;gap:6px;">
+      <div style="font-size:1.5rem;">${icons[a.level]}</div>
+      <span style="font-size:0.6rem;font-family:'Space Mono',monospace;color:${levelColors[a.level]};font-weight:700;letter-spacing:1px;">${levelLabels[a.level]}</span>
+    </div>
+    <div class="alert-body">
+      <div class="alert-title" style="font-size:1rem;">${a.title}</div>
+      <div style="font-family:'Space Mono',monospace;font-size:0.75rem;color:var(--accent);margin:4px 0;">${a.location}</div>
+      <div style="font-size:0.85rem;color:var(--text2);margin-bottom:8px;">${a.message}</div>
+      <div style="display:inline-flex;align-items:center;gap:6px;background:var(--bg3);border:1px solid var(--border);border-radius:4px;padding:4px 10px;font-family:'Space Mono',monospace;font-size:0.7rem;color:var(--text2);">
+        📊 ${a.metric}
+      </div>
+    </div>
+    <div style="text-align:right;flex-shrink:0;">
+      <div class="alert-time" style="margin-bottom:8px;">${a.timestamp.split(' ')[1].substring(0,5)}</div>
+      <div style="font-size:0.65rem;color:var(--text3);font-family:'Space Mono',monospace;">${a.timestamp.split(' ')[0]}</div>
+      <div style="margin-top:8px;">
+        <a href="location.html?id=${a.locationId}" class="btn btn-ghost" style="font-size:0.65rem;padding:3px 8px;">Details →</a>
+      </div>
+    </div>
+  </div>`).join('');
+
+  if (!data.length) list.innerHTML = '<p style="color:var(--text3);padding:2rem;text-align:center;font-family:\'Space Mono\',monospace;">No alerts in this category.</p>';
+}
+
+renderAlerts('all');
+
+// Filter buttons
+document.querySelectorAll('.alert-filter').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.alert-filter').forEach(b => { b.classList.remove('active'); });
+    btn.classList.add('active');
+    renderAlerts(btn.dataset.f);
+  });
+});
+
+// Action cards
+const actions = [
+  { icon: '🚨', title: 'Dispatch Field Team', desc: 'Send inspectors to Kanombe River immediately. Dissolved oxygen critically low at 3.1 mg/L.', location: 'L005', priority: 'danger', label: 'View Location' },
+  { icon: '🧪', title: 'Lab Sample Collection', desc: 'Collect water samples from Nyabugogo River for nitrate source confirmation. Suspected agricultural runoff.', location: 'L001', priority: 'danger', label: 'View Location' },
+  { icon: '🔬', title: 'Borehole Re-test', desc: 'Re-test Kimironko Borehole in 24 hours. Nitrates approaching the 10 mg/L safe threshold.', location: 'L004', priority: 'warn', label: 'View Location' },
+  { icon: '🔧', title: 'Sensor Calibration', desc: 'Schedule calibration for Gisozi Lake sensor S003. Due in 3 days to maintain accuracy.', location: 'L003', priority: 'info', label: 'View Location' },
+];
+
+const actionCards = document.getElementById('action-cards');
+actions.forEach(a => {
+  const c = a.priority === 'danger' ? 'var(--danger)' : a.priority === 'warn' ? 'var(--warn)' : 'var(--accent)';
+  actionCards.innerHTML += `
+  <div class="card" style="border-left:3px solid ${c};">
+    <div style="display:flex;gap:0.75rem;align-items:flex-start;">
+      <div style="font-size:1.5rem;">${a.icon}</div>
+      <div style="flex:1;">
+        <div style="font-weight:700;margin-bottom:0.35rem;">${a.title}</div>
+        <div style="font-size:0.82rem;color:var(--text2);">${a.desc}</div>
+        <div style="margin-top:0.75rem;">
+          <a href="location.html?id=${a.location}" class="btn btn-ghost" style="font-size:0.7rem;padding:4px 10px;">${a.label} →</a>
+        </div>
+      </div>
+    </div>
+  </div>`;
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaSense — Dashboard</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav-root"></div>
+
+<div class="page-wrapper">
+
+  <!-- Hero -->
+  <section class="hero fade-up">
+    <div class="hero-eyebrow">● LIVE MONITORING SYSTEM</div>
+    <h1>Smart Water<br><span>Quality Platform</span></h1>
+    <p>Real-time sensor analysis, contamination prediction, and environmental monitoring across 6 water bodies.</p>
+    <div style="display:flex;gap:0.75rem;margin-top:1.5rem;">
+      <a href="sensor-data.html" class="btn btn-primary">View Sensor Data →</a>
+      <a href="analysis.html" class="btn btn-ghost">Analysis</a>
+    </div>
+  </section>
+
+  <!-- Summary Stats -->
+  <div class="grid-4 fade-up fade-up-1" style="margin-bottom:2rem;">
+    <div class="card">
+      <div class="card-label">Total Sensors</div>
+      <div class="card-value" style="color:var(--accent);" id="stat-total">—</div>
+      <div class="card-sub">Monitoring stations</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Safe Locations</div>
+      <div class="card-value" style="color:var(--safe);" id="stat-safe">—</div>
+      <div class="card-sub">Within normal parameters</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Unsafe Locations</div>
+      <div class="card-value" style="color:var(--danger);" id="stat-unsafe">—</div>
+      <div class="card-sub">Require intervention</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Active Alerts</div>
+      <div class="card-value" style="color:var(--warn);" id="stat-alerts">—</div>
+      <div class="card-sub">Warnings &amp; critical</div>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="grid-2 fade-up fade-up-2" style="margin-bottom:2rem;">
+
+    <!-- Water body overview -->
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div style="padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+        <div class="card-title">Water Body Status</div>
+        <a href="location.html" class="btn btn-ghost" style="padding:4px 10px;font-size:0.7rem;">All Locations →</a>
+      </div>
+      <div id="location-list" style="padding:0.5rem 0;"></div>
+    </div>
+
+    <!-- Recent alerts -->
+    <div class="card" style="padding:0;overflow:hidden;">
+      <div style="padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+        <div class="card-title">Recent Alerts</div>
+        <a href="alerts.html" class="btn btn-ghost" style="padding:4px 10px;font-size:0.7rem;">All Alerts →</a>
+      </div>
+      <div id="alerts-mini" style="padding:0.75rem 1rem;"></div>
+    </div>
+
+  </div>
+
+  <!-- Quick metrics -->
+  <div class="fade-up fade-up-3">
+    <div class="section-title">LATEST READINGS SNAPSHOT</div>
+    <div class="grid-3" id="metric-cards"></div>
+  </div>
+
+</div>
+
+<div id="footer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+document.getElementById('nav-root').innerHTML = renderNav('index.html');
+document.getElementById('footer-root').innerHTML = renderFooter();
+
+// Stats
+document.getElementById('stat-total').textContent = SUMMARY.totalSensors;
+document.getElementById('stat-safe').textContent  = SUMMARY.safeSensors;
+document.getElementById('stat-unsafe').textContent = SUMMARY.unsafeSensors;
+document.getElementById('stat-alerts').textContent = SUMMARY.activeAlerts;
+
+// Location list
+const locList = document.getElementById('location-list');
+SENSOR_READINGS.forEach(s => {
+  const trend = s.status === 'unsafe' ? '↓ Declining' : s.status === 'pending' ? '→ Monitoring' : '↑ Stable';
+  const trendColor = s.status === 'unsafe' ? 'var(--danger)' : s.status === 'pending' ? 'var(--warn)' : 'var(--safe)';
+  locList.innerHTML += `
+  <div style="display:flex;align-items:center;gap:1rem;padding:0.75rem 1.5rem;border-bottom:1px solid rgba(26,61,87,0.4);transition:background 0.15s;" onmouseover="this.style.background='var(--surface2)'" onmouseout="this.style.background=''">
+    <div style="width:8px;height:8px;background:${statusColor(s.status)};border-radius:50%;flex-shrink:0;"></div>
+    <div style="flex:1;">
+      <div style="font-weight:700;font-size:0.9rem;">${s.locationName}</div>
+      <div style="font-size:0.7rem;color:var(--text3);font-family:'Space Mono',monospace;">${s.timestamp}</div>
+    </div>
+    ${badgeHTML(s.status)}
+    <div style="font-size:0.75rem;color:${trendColor};font-family:'Space Mono',monospace;min-width:80px;text-align:right;">${trend}</div>
+  </div>`;
+});
+
+// Alerts mini
+const alertsMini = document.getElementById('alerts-mini');
+ALERTS.slice(0, 4).forEach(a => {
+  const icons = { danger: '🔴', warn: '🟡', info: '🔵' };
+  alertsMini.innerHTML += `
+  <div class="alert-item alert-${a.level === 'danger' ? 'danger' : a.level === 'warn' ? 'warn' : 'info'}">
+    <div class="alert-icon">${icons[a.level]}</div>
+    <div class="alert-body">
+      <div class="alert-title">${a.title}</div>
+      <div class="alert-meta">${a.location} — ${a.metric}</div>
+    </div>
+    <div class="alert-time">${a.timestamp.split(' ')[1].substring(0,5)}</div>
+  </div>`;
+});
+
+// Metric cards for top 3 sensors
+const metricCards = document.getElementById('metric-cards');
+SENSOR_READINGS.slice(0, 3).forEach(s => {
+  const metrics = [
+    { name: 'pH', value: s.ph, unit: '', bar: (s.ph / 14) * 100, color: phColor(s.ph) },
+    { name: 'Turbidity', value: s.turbidity, unit: ' NTU', bar: Math.min(s.turbidity / 200 * 100, 100), color: turbColor(s.turbidity) },
+    { name: 'Dissolved O₂', value: s.dissolvedOxygen, unit: ' mg/L', bar: (s.dissolvedOxygen / 12) * 100, color: doColor(s.dissolvedOxygen) },
+  ];
+  metricCards.innerHTML += `
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem;">
+      <div>
+        <div class="card-label">${s.locationName}</div>
+        <div class="card-title" style="font-size:0.9rem;">${s.prediction}</div>
+      </div>
+      ${badgeHTML(s.status)}
+    </div>
+    ${metrics.map(m => `
+      <div class="metric-row">
+        <div class="metric-name">${m.name}</div>
+        <div class="metric-bar-wrap"><div class="metric-bar" style="width:${m.bar}%;background:${m.color};"></div></div>
+        <div class="metric-value" style="color:${m.color};">${m.value}${m.unit}</div>
+      </div>`).join('')}
+  </div>`;
+});
+</script>
+</body>
+</html>

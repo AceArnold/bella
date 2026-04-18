@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaSense — Analysis</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav-root"></div>
+
+<div class="page-wrapper">
+
+  <div class="page-header fade-up">
+    <div class="label">PREDICTIVE ANALYSIS ENGINE</div>
+    <h1>Contamination<br>Source Prediction</h1>
+    <p>Processed sensor data classified against WHO guidelines with AI-driven contamination source identification.</p>
+  </div>
+
+  <!-- Classification guide -->
+  <div class="card fade-up fade-up-1" style="margin-bottom:2rem;background:var(--bg3);">
+    <div class="section-title">HOW PREDICTIONS WORK</div>
+    <div class="grid-3" style="gap:1rem;">
+      <div>
+        <div style="color:var(--accent);font-weight:700;margin-bottom:0.5rem;">🌾 Agricultural Runoff</div>
+        <div style="font-size:0.8rem;color:var(--text2);">High nitrates (&gt;10 mg/L), slightly acidic pH, elevated turbidity after rainfall events.</div>
+        <div style="margin-top:0.5rem;" class="prediction-tag">NO₃ &gt; 10 mg/L</div>
+        <div class="prediction-tag">pH &lt; 6.5</div>
+      </div>
+      <div>
+        <div style="color:var(--danger);font-weight:700;margin-bottom:0.5rem;">🏭 Industrial/Urban Discharge</div>
+        <div style="font-size:0.8rem;color:var(--text2);">Very low dissolved oxygen, high turbidity, strongly acidic pH, presence of chemical indicators.</div>
+        <div style="margin-top:0.5rem;" class="prediction-tag">DO &lt; 4 mg/L</div>
+        <div class="prediction-tag">pH &lt; 6</div>
+        <div class="prediction-tag">Turbidity &gt; 100</div>
+      </div>
+      <div>
+        <div style="color:var(--safe);font-weight:700;margin-bottom:0.5rem;">💧 Treated Municipal Water</div>
+        <div style="font-size:0.8rem;color:var(--text2);">Balanced pH (6.5–8.5), presence of residual chlorine, low turbidity, high dissolved oxygen.</div>
+        <div style="margin-top:0.5rem;" class="prediction-tag">Cl ≥ 0.2 mg/L</div>
+        <div class="prediction-tag">Turbidity &lt; 5</div>
+        <div class="prediction-tag">DO &gt; 7</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Analysis cards -->
+  <div class="section-title fade-up fade-up-2">ANALYSIS RESULTS — ALL STATIONS</div>
+  <div id="analysis-cards" class="fade-up fade-up-2" style="display:flex;flex-direction:column;gap:1rem;margin-bottom:2rem;"></div>
+
+  <!-- WHO Parameters reference -->
+  <div class="fade-up fade-up-3">
+    <div class="section-title">WHO DRINKING WATER GUIDELINES</div>
+    <div class="card" style="background:var(--bg3);padding:0;overflow:hidden;">
+      <div class="table-wrap" style="border:none;">
+        <table>
+          <thead>
+            <tr>
+              <th>PARAMETER</th>
+              <th>SAFE RANGE</th>
+              <th>WARNING LEVEL</th>
+              <th>CRITICAL LEVEL</th>
+              <th>UNIT</th>
+              <th>CURRENT WORST</th>
+            </tr>
+          </thead>
+          <tbody id="who-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div id="footer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+document.getElementById('nav-root').innerHTML = renderNav('analysis.html');
+document.getElementById('footer-root').innerHTML = renderFooter();
+
+// Analysis cards
+const container = document.getElementById('analysis-cards');
+
+SENSOR_READINGS.forEach(s => {
+  const paramAssessments = [
+    { name: 'pH', value: s.ph, ideal: '6.5–8.5', color: phColor(s.ph), issue: s.ph < 6.5 ? 'Acidic' : s.ph > 8.5 ? 'Alkaline' : 'Normal' },
+    { name: 'Turbidity', value: `${s.turbidity} NTU`, ideal: '<25 NTU', color: turbColor(s.turbidity), issue: s.turbidity > 100 ? 'Very High' : s.turbidity > 25 ? 'Elevated' : 'Normal' },
+    { name: 'Dissolved O₂', value: `${s.dissolvedOxygen} mg/L`, ideal: '>6 mg/L', color: doColor(s.dissolvedOxygen), issue: s.dissolvedOxygen < 4 ? 'Critical' : s.dissolvedOxygen < 6 ? 'Low' : 'Normal' },
+    { name: 'Nitrates', value: `${s.nitrates} mg/L`, ideal: '<10 mg/L', color: nitrateColor(s.nitrates), issue: s.nitrates > 20 ? 'Dangerous' : s.nitrates > 10 ? 'Elevated' : 'Normal' },
+    { name: 'Chlorine', value: `${s.chlorine} mg/L`, ideal: '0.2–1.0', color: s.chlorine > 0 && s.chlorine < 1.2 ? 'var(--safe)' : 'var(--text3)', issue: s.chlorine === 0 ? 'Absent' : s.chlorine > 1.2 ? 'High' : 'Normal' },
+    { name: 'Temperature', value: `${s.temperature}°C`, ideal: '<25°C', color: s.temperature > 25 ? 'var(--warn)' : 'var(--accent)', issue: s.temperature > 25 ? 'Elevated' : 'Normal' },
+  ];
+
+  const borderColor = s.status === 'unsafe' ? 'var(--danger)' : s.status === 'pending' ? 'var(--warn)' : 'var(--safe)';
+  const bgColor = s.status === 'unsafe' ? 'rgba(255,56,96,0.04)' : s.status === 'pending' ? 'rgba(255,190,0,0.04)' : 'rgba(0,255,157,0.04)';
+
+  container.innerHTML += `
+  <div style="background:${bgColor};border:1px solid ${borderColor};border-radius:12px;overflow:hidden;">
+    <!-- Header -->
+    <div style="display:flex;align-items:center;justify-content:space-between;padding:1.25rem 1.5rem;border-bottom:1px solid ${borderColor};">
+      <div style="display:flex;align-items:center;gap:1rem;">
+        <div style="width:42px;height:42px;background:var(--surface);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;border:1px solid var(--border);">
+          ${s.status === 'unsafe' ? '⚠' : s.status === 'pending' ? '🔍' : '✓'}
+        </div>
+        <div>
+          <div style="font-weight:800;font-size:1.05rem;">${s.locationName}</div>
+          <div style="font-family:'Space Mono',monospace;font-size:0.7rem;color:var(--text3);">${s.id} · ${s.timestamp}</div>
+        </div>
+      </div>
+      <div style="text-align:right;">
+        ${badgeHTML(s.status)}
+        <div style="margin-top:6px;font-size:0.75rem;color:var(--text2);">Confidence: <strong style="color:${borderColor};">${s.predictionConfidence}%</strong></div>
+      </div>
+    </div>
+    <!-- Prediction -->
+    <div style="padding:1rem 1.5rem;background:var(--surface);border-bottom:1px solid ${borderColor};">
+      <div style="font-size:0.65rem;font-family:'Space Mono',monospace;color:var(--text3);letter-spacing:2px;margin-bottom:0.4rem;">PREDICTED SOURCE</div>
+      <div style="font-size:1.1rem;font-weight:800;color:${borderColor};">${s.prediction}</div>
+      ${confBar(s.predictionConfidence, borderColor)}
+      <div style="margin-top:0.75rem;font-size:0.82rem;color:var(--text2);">${s.notes}</div>
+    </div>
+    <!-- Parameters -->
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-bottom:1px solid ${borderColor};">
+      ${paramAssessments.map((p, i) => `
+      <div style="padding:0.9rem 1.25rem;border-right:${i % 3 < 2 ? '1px solid var(--border)' : 'none'};border-bottom:${i < 3 ? '1px solid var(--border)' : 'none'};">
+        <div style="font-size:0.65rem;color:var(--text3);font-family:'Space Mono',monospace;letter-spacing:1px;">${p.name}</div>
+        <div style="font-size:1rem;font-weight:800;color:${p.color};font-family:'Space Mono',monospace;">${p.value}</div>
+        <div style="font-size:0.65rem;color:var(--text3);">Safe: ${p.ideal}</div>
+        <div style="font-size:0.7rem;color:${p.color};margin-top:2px;">${p.issue}</div>
+      </div>`).join('')}
+    </div>
+    <!-- Footer -->
+    <div style="padding:0.75rem 1.5rem;display:flex;gap:0.5rem;">
+      <a href="location.html?id=${s.locationId}" class="btn btn-ghost" style="font-size:0.7rem;padding:4px 10px;">View Location →</a>
+      <a href="sensor-data.html" class="btn btn-ghost" style="font-size:0.7rem;padding:4px 10px;">Raw Data →</a>
+    </div>
+  </div>`;
+});
+
+// WHO table
+const whoTable = document.getElementById('who-table');
+const whoParams = [
+  { name: 'pH', safe: '6.5–8.5', warn: '6.0–9.0', crit: '<6.0 or >9.0', unit: '—', worst: Math.min(...SENSOR_READINGS.map(s=>s.ph)), color: () => phColor(Math.min(...SENSOR_READINGS.map(s=>s.ph))) },
+  { name: 'Turbidity', safe: '<25', warn: '25–100', crit: '>100', unit: 'NTU', worst: Math.max(...SENSOR_READINGS.map(s=>s.turbidity)), color: () => turbColor(Math.max(...SENSOR_READINGS.map(s=>s.turbidity))) },
+  { name: 'Dissolved Oxygen', safe: '>6', warn: '4–6', crit: '<4', unit: 'mg/L', worst: Math.min(...SENSOR_READINGS.map(s=>s.dissolvedOxygen)), color: () => doColor(Math.min(...SENSOR_READINGS.map(s=>s.dissolvedOxygen))) },
+  { name: 'Nitrates', safe: '<10', warn: '10–20', crit: '>20', unit: 'mg/L', worst: Math.max(...SENSOR_READINGS.map(s=>s.nitrates)), color: () => nitrateColor(Math.max(...SENSOR_READINGS.map(s=>s.nitrates))) },
+  { name: 'Temperature', safe: '<25', warn: '25–30', crit: '>30', unit: '°C', worst: Math.max(...SENSOR_READINGS.map(s=>s.temperature)), color: () => 'var(--accent)' },
+  { name: 'Chlorine (residual)', safe: '0.2–1.0', warn: '1.0–2.0', crit: '>4.0 or 0', unit: 'mg/L', worst: Math.max(...SENSOR_READINGS.map(s=>s.chlorine)), color: () => 'var(--text2)' },
+];
+
+whoParams.forEach(p => {
+  const c = p.color();
+  whoTable.innerHTML += `
+  <tr>
+    <td style="font-weight:700;">${p.name}</td>
+    <td style="color:var(--safe);font-family:'Space Mono',monospace;">${p.safe}</td>
+    <td style="color:var(--warn);font-family:'Space Mono',monospace;">${p.warn}</td>
+    <td style="color:var(--danger);font-family:'Space Mono',monospace;">${p.crit}</td>
+    <td style="color:var(--text3);font-family:'Space Mono',monospace;">${p.unit}</td>
+    <td style="font-weight:700;font-family:'Space Mono',monospace;color:${c};">${p.worst}</td>
+  </tr>`;
+});
+</script>
+</body>
+</html>

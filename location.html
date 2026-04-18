@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaSense — Locations</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav-root"></div>
+
+<div class="page-wrapper">
+
+  <div class="page-header fade-up">
+    <div class="label">MONITORING LOCATIONS</div>
+    <h1>Water Bodies</h1>
+    <p>Detailed view of each monitored water source. Click a location for full parameter history.</p>
+  </div>
+
+  <!-- Location overview cards -->
+  <div class="grid-3 fade-up fade-up-1" id="location-cards" style="margin-bottom:2.5rem;"></div>
+
+  <!-- Selected location detail -->
+  <div id="location-detail" style="display:none;" class="fade-up fade-up-2">
+    <div class="section-title" id="detail-label">LOCATION DETAIL</div>
+    <div class="grid-2">
+      <!-- Left: full readings -->
+      <div id="detail-readings"></div>
+      <!-- Right: history + prediction -->
+      <div id="detail-history"></div>
+    </div>
+  </div>
+
+  <!-- Default: all locations table -->
+  <div id="all-locations-table" class="fade-up fade-up-2">
+    <div class="section-title">ALL LOCATIONS OVERVIEW</div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th><th>NAME</th><th>TYPE</th><th>pH</th><th>TURBIDITY</th>
+            <th>DO</th><th>NITRATES</th><th>STATUS</th><th>PREDICTION</th><th>ACTION</th>
+          </tr>
+        </thead>
+        <tbody id="loc-table-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<div id="footer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+document.getElementById('nav-root').innerHTML = renderNav('location.html');
+document.getElementById('footer-root').innerHTML = renderFooter();
+
+// Build location overview cards
+const locCards = document.getElementById('location-cards');
+SENSOR_READINGS.forEach(s => {
+  const statusBorderColor = s.status === 'unsafe' ? 'var(--danger)' : s.status === 'pending' ? 'var(--warn)' : 'var(--safe)';
+  locCards.innerHTML += `
+  <div class="card" style="cursor:pointer;border-color:transparent;" onclick="showDetail('${s.locationId}')" id="loccard-${s.locationId}">
+    <div style="display:flex;justify-content:space-between;margin-bottom:0.75rem;">
+      <div>
+        <div class="card-label">${s.locationId}</div>
+        <div class="card-title">${s.locationName}</div>
+      </div>
+      ${badgeHTML(s.status)}
+    </div>
+    <div style="font-size:0.75rem;color:var(--text3);font-family:'Space Mono',monospace;margin-bottom:1rem;">
+      ${LOCATIONS.find(l=>l.id===s.locationId)?.type || 'Water Body'}
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:0.35rem;margin-bottom:1rem;">
+      <div class="reading-pill">pH: ${s.ph}</div>
+      <div class="reading-pill">Turb: ${s.turbidity}</div>
+      <div class="reading-pill">DO: ${s.dissolvedOxygen}</div>
+      <div class="reading-pill">NO₃: ${s.nitrates}</div>
+    </div>
+    <div style="padding-top:0.75rem;border-top:1px solid var(--border);">
+      <div style="font-size:0.7rem;color:var(--text3);font-family:'Space Mono',monospace;">PREDICTION</div>
+      <div style="font-size:0.8rem;font-weight:700;color:${statusBorderColor};margin-top:2px;">${s.prediction}</div>
+    </div>
+  </div>`;
+});
+
+// Table
+const locTable = document.getElementById('loc-table-body');
+SENSOR_READINGS.forEach(s => {
+  locTable.innerHTML += `
+  <tr style="cursor:pointer;" onclick="showDetail('${s.locationId}')">
+    <td style="font-family:'Space Mono',monospace;color:var(--accent);">${s.locationId}</td>
+    <td style="font-weight:700;">${s.locationName}</td>
+    <td style="color:var(--text2);">${LOCATIONS.find(l=>l.id===s.locationId)?.type}</td>
+    <td style="color:${phColor(s.ph)};font-family:'Space Mono',monospace;">${s.ph}</td>
+    <td style="color:${turbColor(s.turbidity)};font-family:'Space Mono',monospace;">${s.turbidity}</td>
+    <td style="color:${doColor(s.dissolvedOxygen)};font-family:'Space Mono',monospace;">${s.dissolvedOxygen}</td>
+    <td style="color:${nitrateColor(s.nitrates)};font-family:'Space Mono',monospace;">${s.nitrates}</td>
+    <td>${badgeHTML(s.status)}</td>
+    <td style="font-size:0.8rem;">${s.prediction}</td>
+    <td><button class="btn btn-ghost" style="font-size:0.7rem;padding:3px 8px;" onclick="event.stopPropagation();showDetail('${s.locationId}')">Details →</button></td>
+  </tr>`;
+});
+
+// Show location detail
+function showDetail(locationId) {
+  const s = SENSOR_READINGS.find(r => r.locationId === locationId);
+  if (!s) return;
+
+  // Highlight selected card
+  document.querySelectorAll('[id^="loccard-"]').forEach(el => { el.style.borderColor = 'transparent'; });
+  const card = document.getElementById('loccard-' + locationId);
+  if (card) {
+    const c = s.status === 'unsafe' ? 'var(--danger)' : s.status === 'pending' ? 'var(--warn)' : 'var(--safe)';
+    card.style.borderColor = c;
+  }
+
+  document.getElementById('detail-label').textContent = `LOCATION DETAIL — ${s.locationName.toUpperCase()}`;
+  document.getElementById('location-detail').style.display = 'block';
+  document.getElementById('all-locations-table').style.display = 'none';
+
+  const borderColor = s.status === 'unsafe' ? 'var(--danger)' : s.status === 'pending' ? 'var(--warn)' : 'var(--safe)';
+
+  const paramList = [
+    { name: 'pH Level', val: s.ph, unit: '', ideal: '6.5–8.5', color: phColor(s.ph), bar: (s.ph/14)*100 },
+    { name: 'Turbidity', val: s.turbidity, unit: ' NTU', ideal: '<25 NTU', color: turbColor(s.turbidity), bar: Math.min(s.turbidity/200*100,100) },
+    { name: 'Temperature', val: s.temperature, unit: '°C', ideal: '<25°C', color: 'var(--accent)', bar: (s.temperature/40)*100 },
+    { name: 'Dissolved Oxygen', val: s.dissolvedOxygen, unit: ' mg/L', ideal: '>6 mg/L', color: doColor(s.dissolvedOxygen), bar: (s.dissolvedOxygen/12)*100 },
+    { name: 'Nitrates (NO₃)', val: s.nitrates, unit: ' mg/L', ideal: '<10 mg/L', color: nitrateColor(s.nitrates), bar: Math.min(s.nitrates/50*100,100) },
+    { name: 'Chlorine (Cl)', val: s.chlorine, unit: ' mg/L', ideal: '0.2–1.0', color: 'var(--text2)', bar: Math.min(s.chlorine/2*100,100) },
+  ];
+
+  document.getElementById('detail-readings').innerHTML = `
+  <div class="card" style="border-color:${borderColor};">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1.5rem;">
+      <div>
+        <div class="card-label">${s.id} · ${LOCATIONS.find(l=>l.id===s.locationId)?.type || 'Water Body'}</div>
+        <div style="font-size:1.4rem;font-weight:800;letter-spacing:-0.5px;">${s.locationName}</div>
+        <div style="font-family:'Space Mono',monospace;font-size:0.7rem;color:var(--text3);margin-top:4px;">Last reading: ${s.timestamp}</div>
+      </div>
+      ${badgeHTML(s.status)}
+    </div>
+    ${paramList.map(p => `
+    <div class="metric-row">
+      <div class="metric-name">
+        ${p.name}
+        <div style="font-size:0.65rem;color:var(--text3);">Safe: ${p.ideal}</div>
+      </div>
+      <div class="metric-bar-wrap"><div class="metric-bar" style="width:${p.bar}%;background:${p.color};"></div></div>
+      <div class="metric-value" style="color:${p.color};">${p.val}${p.unit}</div>
+    </div>`).join('')}
+    <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+      <button class="btn btn-ghost" style="font-size:0.75rem;" onclick="document.getElementById('location-detail').style.display='none';document.getElementById('all-locations-table').style.display='block';">← Back to All Locations</button>
+    </div>
+  </div>`;
+
+  // History & prediction panel
+  const hist = HISTORICAL_DATA[locationId];
+  let histHTML = '';
+  if (hist) {
+    const maxT = Math.max(...hist.turbidity);
+    histHTML = `
+    <div class="section-title" style="margin-top:0;">7-DAY TURBIDITY TREND</div>
+    <div style="height:80px;display:flex;align-items:flex-end;gap:4px;margin-bottom:1.5rem;">
+      ${hist.turbidity.map((v,i) => {
+        const h = Math.max((v/maxT)*72, 4);
+        const isNow = i === hist.turbidity.length - 1;
+        const c = turbColor(v);
+        return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;">
+          <div style="width:100%;height:${h}px;background:${c};border-radius:3px 3px 0 0;opacity:${isNow?1:0.55};"></div>
+          <div style="font-size:0.55rem;color:var(--text3);font-family:'Space Mono',monospace;">${hist.days[i]}</div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="section-title">7-DAY pH TREND</div>
+    <div style="height:80px;display:flex;align-items:flex-end;gap:4px;margin-bottom:1.5rem;">
+      ${hist.ph.map((v,i) => {
+        const h = Math.max(((v-4)/6)*72, 4);
+        const isNow = i === hist.ph.length - 1;
+        return `<div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;">
+          <div style="width:100%;height:${h}px;background:${phColor(v)};border-radius:3px 3px 0 0;opacity:${isNow?1:0.55};"></div>
+          <div style="font-size:0.55rem;color:var(--text3);font-family:'Space Mono',monospace;">${hist.days[i]}</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  document.getElementById('detail-history').innerHTML = `
+  <div class="card">
+    ${histHTML || '<p style="color:var(--text3);font-size:0.85rem;">No historical data available for this location.</p>'}
+    <div class="section-title">CONTAMINATION PREDICTION</div>
+    <div style="background:var(--bg3);border:1px solid ${borderColor};border-radius:8px;padding:1rem;">
+      <div style="font-size:1rem;font-weight:800;color:${borderColor};">${s.prediction}</div>
+      ${confBar(s.predictionConfidence, borderColor)}
+      <p style="margin-top:0.75rem;font-size:0.8rem;color:var(--text2);">${s.notes}</p>
+    </div>
+    <div style="margin-top:1rem;">
+      <a href="analysis.html" class="btn btn-ghost" style="font-size:0.75rem;">Full Analysis →</a>
+    </div>
+  </div>`;
+
+  // Scroll to detail
+  document.getElementById('location-detail').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// Check URL param
+const urlId = new URLSearchParams(window.location.search).get('id');
+if (urlId) showDetail(urlId);
+</script>
+</body>
+</html>

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaSense — Sensor Data</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="nav-root"></div>
+
+<div class="page-wrapper">
+
+  <div class="page-header fade-up">
+    <div class="label">RAW DATA STREAM</div>
+    <h1>Sensor Readings</h1>
+    <p>Live data transmitted from all monitoring stations across the water network.</p>
+  </div>
+
+  <!-- Filter / controls -->
+  <div style="display:flex;gap:0.75rem;margin-bottom:1.5rem;flex-wrap:wrap;" class="fade-up fade-up-1">
+    <button class="btn btn-primary filter-btn active" data-filter="all">All Sensors</button>
+    <button class="btn btn-ghost filter-btn" data-filter="safe">Safe Only</button>
+    <button class="btn btn-ghost filter-btn" data-filter="unsafe">Unsafe Only</button>
+    <button class="btn btn-ghost filter-btn" data-filter="pending">Pending</button>
+    <div style="margin-left:auto;display:flex;align-items:center;gap:8px;font-family:'Space Mono',monospace;font-size:0.75rem;color:var(--text2);">
+      <div class="pulse-dot"></div>
+      Simulating live feed
+    </div>
+  </div>
+
+  <!-- Summary row -->
+  <div class="grid-4 fade-up fade-up-1" style="margin-bottom:2rem;" id="sensor-stats"></div>
+
+  <!-- Main sensor table -->
+  <div class="fade-up fade-up-2">
+    <div class="section-title">ALL SENSOR READINGS</div>
+    <div class="table-wrap">
+      <table id="sensor-table">
+        <thead>
+          <tr>
+            <th>SENSOR ID</th>
+            <th>LOCATION</th>
+            <th>pH</th>
+            <th>TURBIDITY</th>
+            <th>TEMP (°C)</th>
+            <th>DO (mg/L)</th>
+            <th>NITRATES</th>
+            <th>CHLORINE</th>
+            <th>STATUS</th>
+            <th>TIMESTAMP</th>
+          </tr>
+        </thead>
+        <tbody id="sensor-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Detail cards per sensor -->
+  <div style="margin-top:2.5rem;" class="fade-up fade-up-3">
+    <div class="section-title">SENSOR DETAIL CARDS</div>
+    <div class="grid-3" id="sensor-detail-cards"></div>
+  </div>
+
+</div>
+
+<div id="footer-root"></div>
+
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+<script>
+document.getElementById('nav-root').innerHTML = renderNav('sensor-data.html');
+document.getElementById('footer-root').innerHTML = renderFooter();
+
+// Stats
+const stats = document.getElementById('sensor-stats');
+const statItems = [
+  { label: 'Active Sensors', value: SUMMARY.totalSensors, color: 'var(--accent)' },
+  { label: 'Safe', value: SUMMARY.safeSensors, color: 'var(--safe)' },
+  { label: 'Unsafe', value: SUMMARY.unsafeSensors, color: 'var(--danger)' },
+  { label: 'Pending Review', value: SUMMARY.pendingSensors, color: 'var(--warn)' },
+];
+statItems.forEach(s => {
+  stats.innerHTML += `
+  <div class="card">
+    <div class="card-label">${s.label}</div>
+    <div class="card-value" style="color:${s.color};">${s.value}</div>
+  </div>`;
+});
+
+// Table
+let currentFilter = 'all';
+
+function renderTable(filter) {
+  const tbody = document.getElementById('sensor-tbody');
+  tbody.innerHTML = '';
+  const data = filter === 'all' ? SENSOR_READINGS : SENSOR_READINGS.filter(s => s.status === filter);
+  data.forEach(s => {
+    tbody.innerHTML += `
+    <tr onclick="location.href='location.html?id=${s.locationId}'" style="cursor:pointer;">
+      <td style="font-family:'Space Mono',monospace;color:var(--accent);">${s.id}</td>
+      <td style="font-weight:700;">${s.locationName}</td>
+      <td style="color:${phColor(s.ph)};font-family:'Space Mono',monospace;">${s.ph}</td>
+      <td style="color:${turbColor(s.turbidity)};font-family:'Space Mono',monospace;">${s.turbidity} NTU</td>
+      <td style="font-family:'Space Mono',monospace;">${s.temperature}°</td>
+      <td style="color:${doColor(s.dissolvedOxygen)};font-family:'Space Mono',monospace;">${s.dissolvedOxygen}</td>
+      <td style="color:${nitrateColor(s.nitrates)};font-family:'Space Mono',monospace;">${s.nitrates} mg/L</td>
+      <td style="font-family:'Space Mono',monospace;">${s.chlorine} mg/L</td>
+      <td>${badgeHTML(s.status)}</td>
+      <td style="font-family:'Space Mono',monospace;color:var(--text3);font-size:0.7rem;">${s.timestamp}</td>
+    </tr>`;
+  });
+}
+
+renderTable('all');
+
+// Filter buttons
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-btn').forEach(b => { b.classList.remove('active'); b.className = b.className.replace('btn-primary','btn-ghost'); });
+    btn.classList.add('active');
+    btn.className = btn.className.replace('btn-ghost','btn-primary');
+    renderTable(btn.dataset.filter);
+  });
+});
+
+// Detail cards
+const detCards = document.getElementById('sensor-detail-cards');
+SENSOR_READINGS.forEach(s => {
+  const paramList = [
+    { name: 'pH Level', val: s.ph, unit: '', color: phColor(s.ph), pct: (s.ph/14)*100, safe: '6.5–8.5' },
+    { name: 'Turbidity', val: s.turbidity, unit: ' NTU', color: turbColor(s.turbidity), pct: Math.min(s.turbidity/200*100,100), safe: '<25' },
+    { name: 'Temperature', val: s.temperature, unit: '°C', color: 'var(--accent)', pct: (s.temperature/40)*100, safe: '<25°C' },
+    { name: 'Dissolved O₂', val: s.dissolvedOxygen, unit: ' mg/L', color: doColor(s.dissolvedOxygen), pct: (s.dissolvedOxygen/12)*100, safe: '>6' },
+    { name: 'Nitrates', val: s.nitrates, unit: ' mg/L', color: nitrateColor(s.nitrates), pct: Math.min(s.nitrates/50*100,100), safe: '<10' },
+    { name: 'Chlorine', val: s.chlorine, unit: ' mg/L', color: 'var(--text2)', pct: Math.min(s.chlorine/2*100,100), safe: '0.2–1.0' },
+  ];
+  detCards.innerHTML += `
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:1rem;">
+      <div>
+        <div class="card-label">${s.id} — ${s.locationName}</div>
+        <div style="font-size:0.7rem;color:var(--text3);font-family:'Space Mono',monospace;">${s.timestamp}</div>
+      </div>
+      ${badgeHTML(s.status)}
+    </div>
+    ${paramList.map(p => `
+    <div class="metric-row">
+      <div class="metric-name">${p.name} <span style="color:var(--text3);font-size:0.65rem;">(${p.safe})</span></div>
+      <div class="metric-bar-wrap"><div class="metric-bar" style="width:${p.pct}%;background:${p.color};"></div></div>
+      <div class="metric-value" style="color:${p.color};">${p.val}${p.unit}</div>
+    </div>`).join('')}
+    <div style="margin-top:1rem;padding-top:1rem;border-top:1px solid var(--border);">
+      <a href="location.html?id=${s.locationId}" class="btn btn-ghost" style="font-size:0.7rem;padding:4px 10px;">View Location →</a>
+    </div>
+  </div>`;
+});
+
+// Simulate live data refresh every 8 seconds
+let refreshCount = 0;
+setInterval(() => {
+  refreshCount++;
+  const el = document.getElementById('last-refresh');
+  if (el) el.textContent = new Date().toLocaleTimeString();
+  // Slightly vary one sensor reading
+  const jitter = () => (Math.random() - 0.5) * 0.1;
+  SENSOR_READINGS[0].ph = Math.round((SENSOR_READINGS[0].ph + jitter()) * 10) / 10;
+  SENSOR_READINGS[0].turbidity = Math.round(SENSOR_READINGS[0].turbidity + (Math.random() - 0.5) * 2);
+  renderTable(currentFilter);
+}, 8000);
+</script>
+</body>
+</html>
